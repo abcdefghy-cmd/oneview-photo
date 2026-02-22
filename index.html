@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OneView Photo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(145deg, #1a1b26 0%, #24283b 50%, #1a1b26 100%);
+      color: #c0caf5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 2rem;
+      letter-spacing: -0.02em;
+    }
+    .zone {
+      width: 100%;
+      max-width: 480px;
+      min-height: 200px;
+      border: 2px dashed #565f89;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      padding: 2rem;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: rgba(36, 40, 59, 0.5);
+    }
+    .zone:hover,
+    .zone.dragover {
+      border-color: #7aa2f7;
+      background: rgba(122, 162, 247, 0.08);
+    }
+    .zone svg {
+      width: 48px;
+      height: 48px;
+      stroke: #565f89;
+      transition: stroke 0.2s;
+    }
+    .zone:hover svg,
+    .zone.dragover svg {
+      stroke: #7aa2f7;
+    }
+    .zone span {
+      font-size: 0.95rem;
+      color: #a9b1d6;
+    }
+    .zone small {
+      font-size: 0.8rem;
+      color: #565f89;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .preview {
+      margin-top: 2rem;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #24283b;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      display: none;
+    }
+    .preview.visible {
+      display: block;
+    }
+    .preview img {
+      width: 100%;
+      height: auto;
+      display: block;
+      vertical-align: middle;
+    }
+    .preview-caption {
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: #a9b1d6;
+      border-top: 1px solid #363b54;
+    }
+    .reset {
+      margin-top: 1rem;
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: #7aa2f7;
+      background: transparent;
+      border: 1px solid #565f89;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .reset:hover {
+      border-color: #7aa2f7;
+      background: rgba(122, 162, 247, 0.1);
+    }
+    .actions {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      border: 1px solid #565f89;
+      background: transparent;
+    }
+    .btn-secondary {
+      color: #7aa2f7;
+    }
+    .btn-secondary:hover {
+      border-color: #7aa2f7;
+      background: rgba(122, 162, 247, 0.1);
+    }
+    .btn-primary {
+      color: #1a1b26;
+      background: #7aa2f7;
+      border-color: #7aa2f7;
+    }
+    .btn-primary:hover {
+      background: #89b4fa;
+      border-color: #89b4fa;
+    }
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.75rem 1.25rem;
+      background: #24283b;
+      border: 1px solid #565f89;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #a9b1d6;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+    .toast.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    .duration-step {
+      margin-top: 1.5rem;
+      padding: 1.5rem;
+      max-width: 420px;
+      border-radius: 16px;
+      background: rgba(36, 40, 59, 0.6);
+      border: 1px solid #363b54;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+    .duration-step.visible {
+      display: flex;
+    }
+    .duration-step h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #c0caf5;
+      margin: 0;
+    }
+    .duration-row {
+      margin-top: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      justify-content: center;
+    }
+    .duration-row label {
+      font-size: 0.9rem;
+      color: #a9b1d6;
+    }
+    .duration-btns {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .duration-btns button {
+      padding: 0.35rem 0.65rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      color: #a9b1d6;
+      background: rgba(36, 40, 59, 0.8);
+      border: 1px solid #565f89;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .duration-btns button:hover,
+    .duration-btns button.active {
+      border-color: #7aa2f7;
+      color: #7aa2f7;
+    }
+    .duration-custom {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .duration-custom input {
+      width: 3rem;
+      padding: 0.35rem 0.5rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      color: #c0caf5;
+      background: rgba(36, 40, 59, 0.8);
+      border: 1px solid #565f89;
+      border-radius: 6px;
+    }
+    .duration-custom input:focus {
+      outline: none;
+      border-color: #7aa2f7;
+    }
+    .duration-step .btn-show {
+      margin-top: 0.5rem;
+    }
+    .duration-hint {
+      font-size: 0.8rem;
+      color: #565f89;
+      margin: 0;
+      text-align: center;
+    }
+    .duration-step.preparing .btn,
+    .duration-step.preparing .duration-btns button,
+    .duration-step.preparing .duration-custom input {
+      pointer-events: none;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+  <h1>Choisir une photo</h1>
+  <label class="zone" id="zone" for="photo">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+    </svg>
+    <span>Cliquez ou glissez une image ici</span>
+    <small>PNG, JPG, WebP, GIF</small>
+  </label>
+  <input type="file" id="photo" accept="image/*">
+
+  <div class="duration-step" id="durationStep">
+    <h2>Choisissez la durée d'affichage</h2>
+    <div class="duration-row">
+      <label>Afficher pendant</label>
+      <div class="duration-btns" id="durationPreset">
+        <button type="button" data-ms="100">0,1 s</button>
+        <button type="button" data-ms="1000">1 s</button>
+        <button type="button" data-ms="2000" class="active">2 s</button>
+        <button type="button" data-ms="5000">5 s</button>
+        <button type="button" data-ms="10000">10 s</button>
+      </div>
+      <div class="duration-custom">
+        <input type="number" id="durationCustom" min="0.1" max="120" step="0.1" placeholder="s" aria-label="Secondes personnalisées">
+        <span style="font-size: 0.85rem; color: #565f89;">s</span>
+      </div>
+    </div>
+    <button type="button" class="btn btn-primary btn-show" id="showImageBtn">Afficher la photo</button>
+    <button type="button" class="btn btn-secondary" id="shareLinkBtn">Créer un lien partageable</button>
+    <button type="button" class="btn btn-secondary" id="changePhotoBtn">Changer de photo</button>
+    <p class="duration-hint" id="durationHint">Le récipiendaire verra la photo pendant la durée choisie.</p>
+  </div>
+
+  <div class="preview" id="preview">
+    <img id="img" src="" alt="Aperçu">
+    <div class="preview-caption" id="caption"></div>
+  </div>
+  <div class="actions" id="actions" style="display: none;">
+    <button type="button" class="btn btn-primary" id="shareBtn">Envoyer à un destinataire</button>
+    <button type="button" class="btn btn-secondary reset" id="reset">Changer de photo</button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const zone = document.getElementById('zone');
+    const input = document.getElementById('photo');
+    const preview = document.getElementById('preview');
+    const img = document.getElementById('img');
+    const caption = document.getElementById('caption');
+    const actions = document.getElementById('actions');
+    const shareBtn = document.getElementById('shareBtn');
+    const resetBtn = document.getElementById('reset');
+    const toast = document.getElementById('toast');
+    const durationStep = document.getElementById('durationStep');
+    const durationPreset = document.getElementById('durationPreset');
+    const durationCustom = document.getElementById('durationCustom');
+    const showImageBtn = document.getElementById('showImageBtn');
+    const shareLinkBtn = document.getElementById('shareLinkBtn');
+    const changePhotoBtn = document.getElementById('changePhotoBtn');
+    const durationHint = document.getElementById('durationHint');
+
+    let hideTimeout = null;
+    let currentFile = null;
+    let visibleDurationMs = 2000;
+
+    var MAX_SHARE_DIMENSION = 1600;
+    var JPEG_QUALITY = 0.85;
+    var MAX_FILE_SIZE_BEFORE_REDUCE = 350000;
+
+    function reduceImageForSharing(file) {
+      return new Promise(function(resolve, reject) {
+        if (file.size <= MAX_FILE_SIZE_BEFORE_REDUCE && file.type === 'image/jpeg') {
+          resolve(file);
+          return;
+        }
+        var url = URL.createObjectURL(file);
+        var image = new Image();
+        image.onload = function() {
+          URL.revokeObjectURL(url);
+          var w = image.naturalWidth;
+          var h = image.naturalHeight;
+          if (w <= MAX_SHARE_DIMENSION && h <= MAX_SHARE_DIMENSION && file.size <= MAX_FILE_SIZE_BEFORE_REDUCE) {
+            resolve(file);
+            return;
+          }
+          var scale = Math.min(1, MAX_SHARE_DIMENSION / w, MAX_SHARE_DIMENSION / h);
+          var cw = Math.round(w * scale);
+          var ch = Math.round(h * scale);
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(image, 0, 0, cw, ch);
+          canvas.toBlob(function(blob) {
+            if (!blob) { resolve(file); return; }
+            var name = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+            resolve(new File([blob], name, { type: 'image/jpeg' }));
+          }, 'image/jpeg', JPEG_QUALITY);
+        };
+        image.onerror = function() {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        };
+        image.src = url;
+      });
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('visible');
+      setTimeout(() => toast.classList.remove('visible'), 3000);
+    }
+
+    function startHideTimer() {
+      if (hideTimeout) clearTimeout(hideTimeout);
+      hideTimeout = setTimeout(clearPreview, visibleDurationMs);
+    }
+
+    function onFileSelected(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      zone.style.display = 'none';
+      durationStep.classList.add('visible');
+      durationStep.classList.add('preparing');
+      durationHint.textContent = 'Préparation de l\'image pour le partage…';
+      reduceImageForSharing(file).then(function(reduced) {
+        currentFile = reduced;
+        durationStep.classList.remove('preparing');
+        durationHint.textContent = 'L\'image a été réduite pour faciliter le partage. Le récipiendaire verra la photo pendant la durée choisie.';
+      }).catch(function() {
+        currentFile = file;
+        durationStep.classList.remove('preparing');
+        durationHint.textContent = 'Le récipiendaire verra la photo pendant la durée choisie.';
+      });
+    }
+
+    function displayImage() {
+      if (!currentFile) return;
+      durationStep.classList.remove('visible');
+      const url = URL.createObjectURL(currentFile);
+      img.src = url;
+      caption.textContent = currentFile.name;
+      preview.classList.add('visible');
+      actions.style.display = 'flex';
+      startHideTimer();
+    }
+
+    function clearPreview() {
+      if (hideTimeout) {
+        clearTimeout(hideTimeout);
+        hideTimeout = null;
+      }
+      currentFile = null;
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.src = '';
+      caption.textContent = '';
+      preview.classList.remove('visible');
+      durationStep.classList.remove('visible');
+      actions.style.display = 'none';
+      zone.style.display = '';
+      input.value = '';
+    }
+
+    function cancelDurationStep() {
+      currentFile = null;
+      durationStep.classList.remove('visible');
+      zone.style.display = '';
+      input.value = '';
+    }
+
+    var MAX_LINK_CHARS = 2000;
+    var MAX_INLINE_URL_LENGTH = 1200000;
+
+    function randomLinkId() {
+      var s = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      var id = '';
+      for (var i = 0; i < 24; i++) id += s.charAt(Math.floor(Math.random() * s.length));
+      return id;
+    }
+
+    function buildViewUrlInline(durationSec, mime, base64, linkId) {
+      const params = new URLSearchParams();
+      params.set('id', linkId);
+      params.set('d', String(Math.max(0.1, durationSec)));
+      params.set('t', mime);
+      params.set('i', base64);
+      const path = location.pathname.replace(/\/[^/]*$/, '/') + 'view.html';
+      return location.origin + path + '#' + params.toString();
+    }
+
+    function buildViewUrlFromHost(durationSec, imageUrl, linkId, deleteToken) {
+      const params = new URLSearchParams();
+      params.set('id', linkId);
+      params.set('d', String(Math.max(0.1, durationSec)));
+      params.set('u', imageUrl);
+      if (deleteToken) params.set('tk', deleteToken);
+      const path = location.pathname.replace(/\/[^/]*$/, '/') + 'view.html';
+      return location.origin + path + '#' + params.toString();
+    }
+
+    function copyLinkAndNotify(url) {
+      navigator.clipboard.writeText(url).then(function() {
+        showToast('Lien copié ! Envoyez-le au destinataire.');
+      }).catch(function() {
+        showToast('Lien généré. Copiez l\'URL après ouverture.');
+        window.open(url, '_blank', 'noopener');
+      });
+      shareLinkBtn.disabled = false;
+      shareLinkBtn.textContent = 'Créer un lien partageable';
+    }
+
+    function createShareableLink() {
+      if (!currentFile) return;
+      shareLinkBtn.disabled = true;
+      shareLinkBtn.textContent = 'Génération…';
+      const durationSec = Math.max(0.1, visibleDurationMs / 1000);
+      const linkId = randomLinkId();
+
+      function tryInline(isFallback) {
+        const reader = new FileReader();
+        reader.onload = function() {
+          const dataUrl = reader.result;
+          const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+          if (!m) {
+            showToast('Format d\'image non supporté pour le lien.');
+            shareLinkBtn.disabled = false;
+            shareLinkBtn.textContent = 'Créer un lien partageable';
+            return;
+          }
+          const mime = m[1];
+          const base64 = m[2];
+          const url = buildViewUrlInline(durationSec, mime, base64, linkId);
+          if (url.length > MAX_INLINE_URL_LENGTH) {
+            showToast('Image trop volumineuse. Réduisez la taille ou réessayez.');
+            shareLinkBtn.disabled = false;
+            shareLinkBtn.textContent = 'Créer un lien partageable';
+            return;
+          }
+          if (url.length > MAX_LINK_CHARS) {
+            if (isFallback) {
+              showToast('Lien trop long (' + url.length + ' car.). Réduisez l\'image ou réessayez plus tard.');
+              shareLinkBtn.disabled = false;
+              shareLinkBtn.textContent = 'Créer un lien partageable';
+              return;
+            }
+            uploadAndLink();
+            return;
+          }
+          copyLinkAndNotify(url);
+        };
+        reader.onerror = function() {
+          showToast('Erreur lors de la lecture de l\'image.');
+          shareLinkBtn.disabled = false;
+          shareLinkBtn.textContent = 'Créer un lien partageable';
+        };
+        reader.readAsDataURL(currentFile);
+      }
+
+      function uploadToService(fd, useApi) {
+        var url = useApi ? '/api/upload' : 'https://0x0.st';
+        return fetch(url, { method: 'POST', body: fd, mode: useApi ? 'same-origin' : 'cors' })
+          .then(function(r) {
+            if (!r.ok) throw new Error('Upload failed');
+            if (useApi) return r.json();
+            var token = r.headers.get && r.headers.get('X-Token');
+            return r.text().then(function(text) { return { url: text.trim(), token: token }; });
+          });
+      }
+
+      function uploadAndLink() {
+        const fd = new FormData();
+        fd.append('file', currentFile);
+        uploadToService(fd, true)
+          .then(function(data) {
+            var imageUrl = data.url;
+            if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) throw new Error('Invalid URL');
+            const viewUrl = buildViewUrlFromHost(durationSec, imageUrl, linkId, data.token);
+            copyLinkAndNotify(viewUrl);
+          })
+          .catch(function() {
+            uploadToService(fd, false)
+              .then(function(data) {
+                var imageUrl = data.url;
+                if (!/^https?:\/\//i.test(imageUrl)) throw new Error('Invalid URL');
+                const viewUrl = buildViewUrlFromHost(durationSec, imageUrl, linkId, data.token);
+                copyLinkAndNotify(viewUrl);
+              })
+              .catch(function() {
+                showToast('Hébergeur temporaire indisponible. Utilisation du lien direct…');
+                tryInline(true);
+              });
+          });
+      }
+
+      if (currentFile.size > 400000) {
+        uploadAndLink();
+      } else {
+        tryInline(false);
+      }
+    }
+
+    async function sendToRecipient() {
+      if (!currentFile) return;
+      var canShareFiles = false;
+      try {
+        canShareFiles = navigator.share && navigator.canShare && navigator.canShare({ files: [currentFile] });
+      } catch (e) { /* canShare non supporté ou erreur */ }
+      if (canShareFiles) {
+        try {
+          await navigator.share({
+            title: 'Photo',
+            files: [currentFile]
+          });
+          showToast('Partage réussi');
+        } catch (err) {
+          if (err.name !== 'AbortError') showToast('Partage annulé ou erreur');
+        }
+        return;
+      }
+      var blobUrl = URL.createObjectURL(currentFile);
+      var a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = currentFile.name || 'photo';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 500);
+      showToast('Téléchargement démarré — envoyez le fichier depuis votre messagerie');
+    }
+
+    zone.addEventListener('click', () => input.click());
+
+    input.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) onFileSelected(file);
+    });
+
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      zone.classList.add('dragover');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) onFileSelected(file);
+    });
+
+    showImageBtn.addEventListener('click', displayImage);
+    shareLinkBtn.addEventListener('click', createShareableLink);
+    changePhotoBtn.addEventListener('click', cancelDurationStep);
+
+    durationPreset.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        durationPreset.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        durationCustom.value = '';
+        visibleDurationMs = Number(btn.dataset.ms);
+      });
+    });
+
+    durationCustom.addEventListener('change', () => {
+      const sec = Math.max(0.1, Math.min(120, Number(durationCustom.value) || 0.1));
+      durationCustom.value = sec;
+      durationPreset.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      visibleDurationMs = Math.round(sec * 1000);
+    });
+
+    durationCustom.addEventListener('input', () => {
+      const sec = Number(durationCustom.value);
+      if (sec >= 0.1 && sec <= 120) {
+        durationPreset.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        visibleDurationMs = Math.round(sec * 1000);
+      }
+    });
+
+    shareBtn.addEventListener('click', sendToRecipient);
+    resetBtn.addEventListener('click', clearPreview);
+  </script>
+</body>
+</html>

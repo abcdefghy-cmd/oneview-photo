@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photo partagée — OneView</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      background: #1a1b26;
+      color: #c0caf5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .message {
+      text-align: center;
+      color: #a9b1d6;
+      font-size: 1rem;
+    }
+    .message.error { color: #f7768e; }
+    .preview {
+      max-width: 100%;
+      max-height: 90vh;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      display: none;
+    }
+    .preview.visible { display: block; }
+    .preview img {
+      width: 100%;
+      height: auto;
+      display: block;
+      vertical-align: middle;
+    }
+    .expired {
+      display: none;
+      text-align: center;
+      color: #565f89;
+      font-size: 0.95rem;
+      margin-top: 1rem;
+    }
+    .expired.visible { display: block; }
+    .countdown {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      background: rgba(36, 40, 59, 0.9);
+      border: 1px solid #565f89;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      color: #a9b1d6;
+    }
+  </style>
+</head>
+<body>
+  <div class="message" id="message">Chargement…</div>
+  <div class="preview" id="preview">
+    <img id="img" src="" alt="Photo partagée">
+  </div>
+  <div class="expired" id="expired">L'image n'est plus visible.</div>
+  <div class="countdown" id="countdown" style="display: none;"></div>
+
+  <script>
+    (function() {
+      const preview = document.getElementById('preview');
+      const img = document.getElementById('img');
+      const message = document.getElementById('message');
+      const expired = document.getElementById('expired');
+      const countdownEl = document.getElementById('countdown');
+
+      const hash = location.hash.slice(1);
+      if (!hash) {
+        message.textContent = 'Aucune image dans ce lien.';
+        message.classList.add('error');
+        return;
+      }
+
+      const params = new URLSearchParams(hash);
+      const linkId = params.get('id');
+      const durationSec = Math.max(0.1, Math.min(120, parseFloat(params.get('d')) || 2));
+      const imageUrl = params.get('u');
+      const deleteToken = params.get('tk');
+      const mime = params.get('t') || 'image/jpeg';
+      const b64 = params.get('i');
+
+      if (linkId) {
+        try {
+          if (localStorage.getItem('oneview-' + linkId)) {
+            message.textContent = 'Ce lien a déjà été utilisé.';
+            message.classList.add('error');
+            message.style.display = 'block';
+            return;
+          }
+        } catch (e) { /* localStorage désactivé, on affiche quand même */ }
+      }
+
+      function deleteImageFromHost() {
+        if (imageUrl && deleteToken && /^https?:\/\//i.test(imageUrl)) {
+          var fd = new FormData();
+          fd.append('token', deleteToken);
+          fd.append('delete', '');
+          fetch(imageUrl, { method: 'POST', body: fd, mode: 'cors' }).catch(function() {});
+        }
+      }
+
+      function markLinkAsUsed() {
+        if (linkId) {
+          try { localStorage.setItem('oneview-' + linkId, '1'); } catch (e) {}
+        }
+        deleteImageFromHost();
+      }
+
+      function startTimer() {
+        markLinkAsUsed();
+        message.style.display = 'none';
+        preview.classList.add('visible');
+        countdownEl.style.display = 'block';
+        var intervalMs = durationSec >= 1 ? 1000 : 100;
+        var step = durationSec >= 1 ? 1 : 0.1;
+        var remaining = durationSec;
+        function updateCountdown() {
+          countdownEl.textContent = (remaining < 0.05 ? 0 : remaining) + ' s';
+          if (remaining <= 0) {
+            clearInterval(interval);
+            preview.classList.remove('visible');
+            countdownEl.style.display = 'none';
+            expired.classList.add('visible');
+            return;
+          }
+          remaining = Math.max(0, remaining - step);
+        }
+        updateCountdown();
+        var interval = setInterval(updateCountdown, intervalMs);
+        setTimeout(function() {
+          clearInterval(interval);
+          preview.classList.remove('visible');
+          countdownEl.style.display = 'none';
+          expired.classList.add('visible');
+        }, durationSec * 1000);
+      }
+
+      if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
+        img.onload = startTimer;
+        img.onerror = function() {
+          message.textContent = 'Impossible de charger l\'image.';
+          message.classList.add('error');
+        };
+        img.src = imageUrl;
+      } else if (b64) {
+        try {
+          img.src = 'data:' + mime + ';base64,' + b64;
+        } catch (e) {
+          message.textContent = 'Impossible d\'afficher l\'image.';
+          message.classList.add('error');
+          return;
+        }
+        startTimer();
+      } else {
+        message.textContent = 'Lien invalide ou image manquante.';
+        message.classList.add('error');
+      }
+    })();
+  </script>
+</body>
+</html>
